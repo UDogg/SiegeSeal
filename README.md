@@ -230,6 +230,7 @@ The web app follows the same rules. It re-renders only when the room actually ch
 - **Equivocation detection needs gossip.** A fork is only caught once the allies pool what they received. The tribunal does this explicitly; a live system would cross-check digests periodically.
 - **Key compromise.** If a private seal is stolen, signatures stop proving authorship. Real systems add revocation and timestamped key validity.
 - **Clocks.** The freshness window assumes roughly synchronised clocks (within `max_skew`).
+- **CSS.** Could use a little work.
 
 ## Licence
 
