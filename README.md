@@ -234,4 +234,4 @@ The web app follows the same rules. It re-renders only when the room actually ch
 
 ## Licence
 
-MIT
+MIT License, click on the new tab.
