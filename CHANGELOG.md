@@ -1,5 +1,21 @@
 # Changelog
 
+## Unreleased
+
+### Chats last 24 hours
+- Siege rooms keep letters, receipts and held couriers for 24 hours (by age, not by count), and each student's browser keeps its copies for the same day.
+- New rooms accept letters for 24 hours, so students can reply after being away. A **10 minutes** option keeps the delay-attack lesson.
+- Each student's app pins the room's deadline on joining; a later change in the shared store is ignored and reported.
+- Replay protection forgets a letter's nonce once the letter is too old to be accepted, so browser storage no longer grows without limit.
+- Records expire 24 hours after their last change. Expired entries are not reported as removed.
+
+### Fixes and polish
+- Records: "null" no longer appears on the History tab; a key-swap warning on Members now renders as a warning instead of raw text.
+- Records: relative times and expiry update live; open "What was signed" panels stay open through syncs; Enter / Ctrl+Enter create a record.
+- Both pages: hover and pressed states, arrow-key navigation between tabs, short tab labels on phones.
+- The Siege page links back to the start page.
+- The records tests run in CI again.
+
 ## 1.0.0 (2026-11-19)
 
 First release.

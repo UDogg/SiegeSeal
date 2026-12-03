@@ -4,7 +4,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
-const { GistStore, FILE, LIMITS } = await import(join(root, "docs/js/store.js"));
+const { GistStore, FILE, LIMITS, RETENTION, DEADLINES, newRoom, normalize, compact } = await import(join(root, "docs/js/store.js"));
 
 let checks = 0, failures = 0;
 const check = (c, what) => { checks++; if (!c) { failures++; console.error("    FAIL:", what); } };
@@ -88,6 +88,24 @@ const stored = JSON.parse(gh.content);
 check(stored.delivered.length === LIMITS.delivered, "delivered trimmed to limit");
 check(stored.delivered.at(-1).id === "bulk" + (LIMITS.delivered + 49), "newest entries kept");
 check(!gh.content.includes("\n"), "written without pretty-printing");
+
+// Chats last 24 hours: entries are dropped by age, and nothing younger is.
+{
+  const now = 2_000_000_000;
+  const d = normalize(newRoom("t"));
+  d.delivered.push({ id: "old", sentAt: now - RETENTION - 5 }, { id: "young", sentAt: now - RETENTION + 3600 }, { id: "undated" });
+  d.receipts.push({ at: now - RETENTION - 1 }, { at: now - 60 });
+  d.road.push({ id: "heldlong", sentAt: now - 2 * RETENTION });
+  compact(d, now);
+  check(d.delivered.map((x) => x.id).join() === "young,undated", "delivered kept by age: " + d.delivered.map((x) => x.id));
+  check(d.receipts.length === 1 && d.receipts[0].at === now - 60, "receipts kept by age");
+  check(d.road.length === 0, "couriers held over a day are dropped");
+  check(LIMITS.delivered >= 1000, "a busy day fits under the cap");
+}
+check(newRoom("t").policy.freshness === DEADLINES.day && DEADLINES.day === 24 * 3600, "new rooms accept letters for 24 hours");
+check(newRoom("t", { freshness: DEADLINES.lesson }).policy.freshness === 600, "10-minute lesson rooms");
+check(normalize({ policy: { freshness: 600 } }).policy.freshness === 600, "an existing room keeps its deadline");
+check(normalize({ policy: { freshness: -1 } }).policy.freshness === DEADLINES.day, "nonsense deadline falls back to a day");
 
 // Garbage in the store is normalised, not trusted.
 gh.content = JSON.stringify({ delivered: "lol", seals: [null, 3, { name: "A" }] }); gh.version++;

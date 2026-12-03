@@ -68,7 +68,7 @@ Plain HTML and JavaScript with no build step, served from `docs/` by GitHub Page
 | **SiegeSeal Records** (`index.html`, the start page) | CRUD and non-repudiation, 3–5 students per board | Create, read, update and delete records; every operation is signed. A *Database admin* tab rewrites, removes and forges entries; a switch shows the same board with signatures ignored; any entry exports as a proof anyone can check. |
 | **Siege of Vharos** (`siege.html`) | Going further: replay, ordering, receipts, equivocation | Send sealed letters between three armies while one student plays the city and attacks them. |
 
-The shared state is a single JSON document in a secret GitHub Gist (or browser storage for a one-computer practice run). The apps treat that store as hostile: anyone with the link can rewrite it, and every check happens on the reader's own device. Lesson plans and classroom limits are in [TEACHING.md](TEACHING.md).
+Chats and records last 24 hours. The shared state is a single JSON document in a secret GitHub Gist (or browser storage for a one-computer practice run). The apps treat that store as hostile: anyone with the link can rewrite it, and every check happens on the reader's own device. Lesson plans and classroom limits are in [TEACHING.md](TEACHING.md).
 
 **Live:** https://udogg.github.io/SiegeSeal/
 
@@ -125,7 +125,7 @@ The script builds both variants, runs every test on each, packages them with CPa
 | Re-deliver an old genuine order | 128-bit random nonce + per-pair monotonic sequence number | `REPLAY` / `OUT OF ORDER` |
 | Deliver a letter to the wrong ally | Recipient name is inside the signed bytes | `MISROUTED` |
 | Kill a courier | Sequence gap at the receiver; missing signed receipt at the sender | `ACCEPTED (GAP)` + unacknowledged list |
-| Hold a letter until it is useless | Signed timestamp + freshness window | `EXPIRED` |
+| Hold a letter until it is useless | Signed timestamp + freshness window (24 hours by default; 10 minutes for a lesson on delay attacks) | `EXPIRED` |
 | Fake a delivery receipt | Receipts are signed by the receiver | rejected |
 | Send garbage / truncated data | Strict length-prefixed parser, no trailing bytes | `MALFORMED` |
 
@@ -230,8 +230,7 @@ The web app follows the same rules. It re-renders only when the room actually ch
 - **Equivocation detection needs gossip.** A fork is only caught once the allies pool what they received. The tribunal does this explicitly; a live system would cross-check digests periodically.
 - **Key compromise.** If a private seal is stolen, signatures stop proving authorship. Real systems add revocation and timestamped key validity.
 - **Clocks.** The freshness window assumes roughly synchronised clocks (within `max_skew`).
-- **CSS.** Could use a little work.
 
 ## Licence
 
-MIT License, click on the new tab.
+MIT. See [LICENSE](LICENSE).

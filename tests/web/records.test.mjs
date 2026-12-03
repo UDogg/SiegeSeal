@@ -120,6 +120,32 @@ doc.ops.pop();
   check(!(await R.checkProof({})).ok, "garbage proof fails");
 }
 
+// Records expire as a whole, 24 hours after their last change.
+{
+  const d = clone(doc);
+  const t0 = Math.max(...d.ops.map((o) => o.ts));
+  const recA = d.ops[0].rec;                     // Ana's record: touched by several entries
+  const fresh = R.newRecordId();
+  const later = { ...R.signOp(seeds.Ben, { op: "create", rec: fresh, author: "Ben", title: "New", body: "" }), ts: t0 + 3600 }; // an hour after the rest
+  d.ops.push(later);
+  const now = t0 + R.RETENTION - 10;
+  const before = d.ops.length;
+  R.compact(d, now);
+  check(d.ops.some((o) => o.rec === recA), "record kept until 24h after its last entry");
+  check(d.ops.some((o) => o.rec === fresh), "young record kept");
+  R.compact(d, t0 + R.RETENTION + 1);
+  check(!d.ops.some((o) => o.rec === recA), "record dropped 24h after its last change");
+  check(d.ops.some((o) => o.rec === fresh), "a record touched later outlives it");
+  check(d.ops.length < before, "board shrinks");
+  const v2 = await R.rebuild(clone(doc), { keys: R.directory(doc).keys });
+  const r = v2.records.get(recA);
+  check(r.lastTouched === Math.max(...doc.ops.filter((o) => o.rec === recA).map((o) => o.ts)), "lastTouched counts every entry naming the record");
+  check(R.expiresAt(r) === r.lastTouched + R.RETENTION, "expiry is 24h after the last touch");
+  const unnamed = R.normalize({ ops: [{ v: 1 }] });
+  R.compact(unnamed, 9e9);
+  check(unnamed.ops.length === 1, "entries with no record or time are left for the UI to flag");
+}
+
 // What is signed covers every field.
 {
   const op = doc.ops[0];

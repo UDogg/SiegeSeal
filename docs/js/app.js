@@ -5,9 +5,10 @@
 // browser only. All checks happen here, on the reader's device.
 
 import * as P from "./protocol.js";
-import { LocalStore, GistStore, JsonUrlStore, newRoom } from "./store.js";
+import { LocalStore, GistStore, JsonUrlStore, newRoom, ROOM, RETENTION, DEADLINES } from "./store.js";
 import { drawSeal } from "./seal.js";
 import { LS, SS } from "./storage.js";
+import { arrowKeys, tabLabel } from "./ui.js";
 
 // ---- tiny DOM helper -------------------------------------------------------------
 function h(tag, props, ...kids) {
@@ -125,6 +126,7 @@ function blankMe(name, seed) {
     sent: [], // { env, digest, at, receipt: {at}|null, forged: 0, failed: "" }
     pins: {}, // name -> { pub, verified, at }
     seenReceipts: {},
+    policy: null, // the room's deadline as first seen; later changes in the store are ignored
   };
 }
 function save() {
@@ -138,6 +140,15 @@ function citySeed() {
   let s = LS.getItem(K.city());
   if (!s) { s = P.generateSeed(); LS.setItem(K.city(), s); }
   return s;
+}
+
+// The room's rules are pinned the first time this identity sees them. The store
+// is untrusted: the city could otherwise stretch the deadline to replay old orders.
+function pinPolicy() {
+  if (S.me && !S.me.policy) {
+    S.me.policy = { freshness: S.doc.policy.freshness, skew: S.doc.policy.skew };
+    save();
+  }
 }
 
 // Whose key do *I* trust for a name? Only my pins — never the shared store.
@@ -264,6 +275,12 @@ function renderWelcome() {
   const demoSeal = (name, seedByte) => drawSeal({ pub: P.toHex(new Uint8Array(32).map((_, i) => (i * seedByte * 37 + seedByte * 11) & 255)), initial: name, size: 64 });
 
   const localTitle = h("input", { type: "text", value: "The Siege of Vharos", "aria-label": "Room name" });
+  // The deadline is fixed when the room is made; everyone pins it on joining.
+  const deadlinePick = () => h("select", { "aria-label": "Letters stay valid for" },
+    h("option", { value: "day" }, "24 hours: students can reply later"),
+    h("option", { value: "lesson" }, "10 minutes: shows the city holding couriers"));
+  const localDeadline = deadlinePick(), gistDeadline = deadlinePick();
+  const schemaFor = (pick) => ({ ...ROOM, newDoc: (title) => newRoom(title, { freshness: DEADLINES[pick.value] }) });
   const gistToken = h("input", { type: "password", placeholder: "ghp_… or github_pat_…", autocomplete: "off", "aria-label": "GitHub token" });
   const gistTitle = h("input", { type: "text", value: "The Siege of Vharos", "aria-label": "Classroom name" });
   const gistOut = h("div", {});
@@ -273,6 +290,7 @@ function renderWelcome() {
   app().replaceChildren(
     h("div", { class: "welcome" },
       h("div", { class: "hero-seals", "aria-hidden": "true" }, demoSeal("A", 3), demoSeal("B", 7), demoSeal("C", 13)),
+      h("p", { class: "eyebrow" }, h("a", { href: "./" }, "SiegeSeal"), " · The Siege of Vharos"),
       h("h1", {}, "Three armies, one city, and every letter rides past its walls"),
       h("p", { class: "lede" }, "Send sealed letters to your allies while the city of Vharos reads, rewrites and forges them. See which letters you can prove, and which ones you can't."),
       rooms.length ? h("section", { class: "your-rooms" },
@@ -286,12 +304,14 @@ function renderWelcome() {
           h("h3", {}, "Try it on this computer"),
           h("p", { class: "muted" }, "Open several tabs and play every army yourself. Nothing leaves this browser. Good for rehearsing or a projector demo."),
           h("label", {}, "Room name"), localTitle,
+          h("label", {}, "Letters stay valid for"), localDeadline,
           h("div", { class: "row", style: "margin-top:.8rem" },
-            h("button", { onclick: () => { const id = LocalStore.create(localTitle.value.trim()); location.hash = `room=local:${id}`; } }, "Open a practice room"))),
+            h("button", { onclick: () => { const id = LocalStore.create(localTitle.value.trim(), schemaFor(localDeadline)); location.hash = `room=local:${id}`; } }, "Open a practice room"))),
         h("section", { class: "choice" },
           h("h3", {}, "Start a classroom"),
           h("p", { class: "muted" }, "Stores the room in a secret GitHub Gist so the whole class can join from their own devices. Needs a GitHub token with the gist scope."),
           h("label", {}, "Classroom name"), gistTitle,
+          h("label", {}, "Letters stay valid for"), gistDeadline,
           h("label", {}, "GitHub token"), gistToken,
           h("p", { class: "small muted", style: "margin-top:.4rem" }, "Use a throwaway GitHub account: the token goes into the join link, so treat anything it can reach as public."),
           h("div", { class: "row" },
@@ -302,7 +322,7 @@ function renderWelcome() {
                 ev.target.disabled = true;
                 gistOut.replaceChildren(h("p", { class: "muted" }, "Creating the gist…"));
                 try {
-                  const id = await GistStore.create(token, gistTitle.value.trim());
+                  const id = await GistStore.create(token, gistTitle.value.trim(), schemaFor(gistDeadline));
                   const room = `gist:${id}`;
                   LS.setItem(K.token(room), token);
                   const full = roomLink(room, true);
@@ -420,6 +440,9 @@ async function syncDoc(doc, force = false) {
   if (doc) S.doc = doc;
   const me = S.me;
 
+  pinPolicy();
+  S.policyChanged = S.doc.policy.freshness !== me.policy.freshness || S.doc.policy.skew !== me.policy.skew;
+
   // 1. Trust on first use: pin any seal we have never seen. Changes are NOT accepted silently.
   for (const s of S.doc.seals) {
     if (typeof s.name !== "string" || !/^[0-9a-f]{64}$/.test(s.pub || "")) continue;
@@ -437,7 +460,7 @@ async function syncDoc(doc, force = false) {
     if (me.rx.processed[id]) continue;
     me.rx.processed[id] = true;
     const env = JSON.parse(JSON.stringify(item.env ?? null));
-    const res = P.receive({ me: me.name, env, keyOf, now: now(), policy: S.doc.policy, state: me.rx });
+    const res = P.receive({ me: me.name, env, keyOf, now: now(), policy: me.policy, state: me.rx });
     me.inbox.push({ id, env, status: res.status, detail: res.detail, at: now() });
     S.fresh.add(id);
     if (P.isAccepted(res.status)) {
@@ -447,6 +470,11 @@ async function syncDoc(doc, force = false) {
   // Forget ids the room has trimmed away (replay protection lives in rx.nonces / rx.lastSeq).
   for (const id of Object.keys(me.rx.processed)) if (!live.has(id)) delete me.rx.processed[id];
   if (me.inbox.length > INBOX_MAX) me.inbox.splice(0, me.inbox.length - INBOX_MAX);
+  // Chats last 24 hours, here as in the room.
+  const cutoff = now() - RETENTION;
+  me.inbox = me.inbox.filter((m) => !(m.at < cutoff));
+  me.sent = me.sent.filter((m) => !(m.at < cutoff));
+  P.forgetOldNonces(me.rx, me.policy, now());
 
   // 3. Receipts for letters I sent, matched by digest.
   const sentByDigest = new Map(me.sent.map((x) => [x.digest, x]));
@@ -551,14 +579,15 @@ function deliver(envs) {
 // ---- shell ------------------------------------------------------------------------------------------
 const TABS = [
   ["letters", "Letters"],
-  ["seals", "Seal ceremony"],
+  ["seals", "Seal ceremony", "Seals"],
   ["city", "Vharos"],
   ["tribunal", "Tribunal"],
   ["treaty", "Treaty"],
-  ["lesson", "How it works"],
+  ["lesson", "How it works", "Learn"],
 ];
 
 function enterRoom() {
+  pinPolicy();
   app().replaceChildren(
     h("div", { class: "shell" },
       h("header", { class: "bar", id: "bar" }),
@@ -622,11 +651,13 @@ function renderTabs() {
   const nav = document.getElementById("tabs");
   if (!nav) return;
   const c = counts();
-  nav.replaceChildren(...TABS.map(([id, label]) =>
+  arrowKeys(nav);
+  nav.replaceChildren(...TABS.map(([id, label, short]) =>
     h("button", {
       role: "tab", "aria-selected": String(S.tab === id), "aria-controls": "view", class: id === "city" ? "city" : "",
+      tabindex: S.tab === id ? "0" : "-1", "aria-label": label,
       onclick: () => { S.tab = id; mountTab(); },
-    }, label, c[id] ? h("span", { class: "count" + (id === "letters" ? " warn" : "") }, c[id]) : null)));
+    }, tabLabel(h, label, short), c[id] ? h("span", { class: "count" + (id === "letters" ? " warn" : "") }, c[id]) : null)));
 }
 
 function mountTab() {
@@ -745,7 +776,8 @@ function mountLetters(view) {
         },
       }, "Send to every ally"),
       counter),
-    h("p", { class: "small muted", style: "margin:.6rem 0 0" }, "Each copy is sealed separately with your private key, the ally's name, a number and the time."));
+    h("p", { class: "small muted", style: "margin:.6rem 0 0" }, "Each copy is sealed separately with your private key, the ally's name, a number and the time. ",
+      "Letters are kept for 24 hours", S.me.policy && S.me.policy.freshness < RETENTION ? `, but must be read within ${P.duration(S.me.policy.freshness)} to count.` : "."));
   text.addEventListener("keydown", (e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) compose.querySelector("button").click(); });
   text.addEventListener("input", () => { if (S.thread) S.drafts[S.thread] = text.value; updateCounter(); });
   const selectThread = (name) => {
@@ -780,8 +812,11 @@ function mountLetters(view) {
         drawSeal({ pub: "", initial: "?", state: "blank", size: 30 }), "Strangers") : null,
     ].filter(Boolean));
 
-    banner.replaceChildren(S.check ? h("span") : h("p", { class: "notice unchecked-banner" },
-      "Seal checking is off. You are reading letters the way people did before signatures: every letter looks just as believable as the next."));
+    banner.replaceChildren(
+      S.check ? h("span") : h("p", { class: "notice unchecked-banner" },
+        "Seal checking is off. You are reading letters the way people did before signatures: every letter looks just as believable as the next."),
+      S.policyChanged ? h("p", { class: "notice bad" },
+        `Someone changed this room's deadline in the shared store. You're still using the one you joined with: letters stay valid for ${P.duration(S.me.policy.freshness)}.`) : h("span"));
 
     if (!S.thread) {
       head.textContent = "";
