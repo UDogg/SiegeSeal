@@ -68,6 +68,7 @@ Plain HTML and JavaScript with no build step, served from `docs/` by GitHub Page
 |---|---|---|
 | **SiegeSeal Records** (`index.html`, the start page) | CRUD and non-repudiation, 3–5 students per board | Create, read, update and delete records; every operation is signed. A *Database admin* tab rewrites, removes and forges entries; a switch shows the same board with signatures ignored; any entry exports as a proof anyone can check. |
 | **Siege of Vharos** (`siege.html`) | Going further: replay, ordering, receipts, equivocation | Send sealed letters between three armies while one student plays the city and attacks them. |
+| **Playground A / B** (`playground-a/`, `playground-b/`) | A teacher and up to four assistants, e.g. recording a lecture | One shared chat room: five writers with unique usernames, 100 messages a day, only senders edit or delete, anyone with the link reads along, wiped at midnight India time. No GitHub token. A keeps the rules on a free Supabase project (5-minute setup); B needs no setup and uses public Nostr relays. See [playground/README.md](playground/README.md). |
 
 Chats and records last 24 hours. The shared state is a single JSON document in a secret GitHub Gist (or browser storage for a one-computer practice run). The apps treat that store as hostile: anyone with the link can rewrite it, and every check happens on the reader's own device. Lesson plans and classroom limits are in [TEACHING.md](TEACHING.md).
 
@@ -167,6 +168,10 @@ docs/                the classroom web app (GitHub Pages root)
   js/store.js        Gist / browser / JSON-URL storage
   js/seal.js         draws a wax seal unique to each public key
   js/app.js          the Siege of Vharos interface (siege.html)
+  js/playground.js   the shared chat room UI for both playgrounds
+  js/pg-supabase.js  Playground A backend (Supabase, plain fetch)
+  js/pg-nostr.js     Playground B backend (Nostr events, rules applied by each reader)
+  playground-a/, playground-b/   the two playground pages and their config.js
   js/vendor/         TweetNaCl (public domain) for Ed25519
 ```
 
@@ -204,9 +209,11 @@ Exit status: 0 genuine, 1 signature does not match, 2 usage or file error. Full 
 node tests/web/protocol.test.mjs build/siegeseal # JS protocol + C++ interop
 node tests/web/store.test.mjs                    # Gist backend against a mock GitHub API
 node tests/web/records.test.mjs                  # signed CRUD: every Database admin attack
+node tests/playground/nostr.test.mjs             # Playground B: event signatures and room rules
+SUPABASE_URL=... SUPABASE_KEY=... node tests/playground/supabase.test.mjs   # Playground A against a real project
 ```
 
-GitHub Actions runs all of them on every push.
+GitHub Actions runs all of them on every push (the Supabase test skips there, since it needs a project).
 
 ## Performance
 

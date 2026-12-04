@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SiegeSeal Playground A</title>
+<meta name="description" content="One shared room for five signed-in writers; anyone with the link reads along. Rules enforced by a free Supabase project, wiped every midnight.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='44' fill='%233A5BA0'/%3E%3Ccircle cx='50' cy='50' r='31' fill='none' stroke='%23A9BDE6' stroke-width='5'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Alegreya:ital,wght@0,400;0,600;0,700;1,400&family=Alegreya+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/style.css">
+<meta name="theme-color" content="#DCE3E8" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#17202A" media="(prefers-color-scheme: dark)">
+<link rel="modulepreload" href="../js/playground.js">
+<link rel="modulepreload" href="../js/pg-supabase.js">
+<link rel="modulepreload" href="../js/protocol.js">
+<script defer src="../js/vendor/nacl-fast.min.js"></script>
+<script type="module">
+import { SUPABASE_URL, SUPABASE_KEY } from "./config.js";
+import { mountPlayground } from "../js/playground.js";
+import { supabaseBackend } from "../js/pg-supabase.js";
+
+const app = document.getElementById("app");
+if (!/^https?:\/\/\S+$/.test(SUPABASE_URL) || !SUPABASE_KEY) {
+  app.innerHTML = `<div class="welcome stack">
+    <h1>Playground A isn't connected yet</h1>
+    <p class="lede">This playground keeps its messages in a free Supabase project, which checks every rule on the server. Setting it up takes about five minutes, once.</p>
+    <ol>
+      <li>Create a free project at <a href="https://supabase.com/dashboard" rel="noopener">supabase.com</a>.</li>
+      <li>Authentication → Sign In / Providers: turn on <b>Allow anonymous sign-ins</b>.</li>
+      <li>SQL editor: paste and run <code>playground/supabase-setup.sql</code>, then (for the automatic midnight wipe) <code>playground/supabase-nightly.sql</code>.</li>
+      <li>Copy the project URL and the publishable (or anon) key into <code>docs/playground-a/config.js</code> and push.</li>
+    </ol>
+    <p>The full guide is in <a href="https://github.com/UDogg/SiegeSeal/blob/main/playground/README.md">playground/README.md</a>. Want something with no setup at all? Try <a href="../playground-b/">Playground B</a>.</p>
+    <p><a href="../">← SiegeSeal</a></p>
+  </div>`;
+} else {
+  mountPlayground(app, supabaseBackend({ url: SUPABASE_URL, key: SUPABASE_KEY }));
+}
+</script>
+</head>
+<body>
+<div id="app">
+  <p class="boot">Loading…</p>
+</div>
+<noscript><p class="boot">This playground needs JavaScript to sign and check messages.</p></noscript>
+</body>
+</html>

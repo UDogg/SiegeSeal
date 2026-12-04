@@ -340,3 +340,61 @@ details > summary { list-style-position: outside; }
 details[open] > summary { margin-bottom: .3rem; }
 .welcome .backlink { margin-top: 2rem; font-size: .92rem; }
 @media (hover: none) { .hint { display: none; } }
+
+/* ---- playground (one shared room) ---------------------------------------------- */
+.pg { min-height: 100vh; display: flex; flex-direction: column; }
+.pg .bar { position: sticky; }
+.pg-body { flex: 1; display: grid; grid-template-columns: 250px minmax(0, 1fr); min-height: 0; }
+.pg-side { padding: 1rem; border-right: 1.5px solid var(--line); background: var(--field); }
+.pg-side h3 { margin-top: 1.2rem; font-size: 1.05rem; }
+.pg-stats { display: grid; gap: .35rem; }
+.pg-stat { background: var(--paper); border: 1.5px solid var(--line); border-radius: 4px; padding: .35rem .6rem; font-size: .92rem; }
+.pg-stat.full { border-color: var(--bad); color: var(--bad); }
+.pg-members { list-style: none; margin: 0; padding: 0; display: grid; gap: .3rem; }
+.pg-members li { display: flex; align-items: center; gap: .5rem; min-width: 0; }
+.pg-members li > span:nth-child(2) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pg-members li.you > span:nth-child(2) { font-weight: 700; }
+.pg-share { margin-top: 1.2rem; }
+.pg-side details.more { margin-top: 1rem; }
+.pg-side details.more summary { list-style-position: inside; }
+.pg-side details.more ul { padding-left: 1.1rem; }
+.pg-avatar {
+  flex: none; display: inline-grid; place-items: center; width: 2rem; height: 2rem; border-radius: 50%;
+  background: hsl(var(--h, 210) 45% 42%); color: #fff; font-weight: 700; font-size: .95rem;
+}
+.pg-avatar.empty { background: transparent; border: 1.5px dashed var(--line); }
+.bar .me .pg-avatar { width: 1.7rem; height: 1.7rem; font-size: .85rem; vertical-align: middle; }
+.pg-main { display: flex; flex-direction: column; min-width: 0; height: calc(100vh - 3.4rem); position: sticky; top: 3.4rem; }
+.pg-main > div:first-child:not(:empty) { padding: .8rem 1rem 0; }
+.pg-thread { flex: 1; overflow-y: auto; list-style: none; margin: 0; padding: 1rem; display: flex; flex-direction: column; gap: .7rem; }
+.pg-thread .empty { color: var(--ink-soft); text-align: center; margin: auto; }
+.pg-msg { display: flex; gap: .6rem; align-items: flex-start; max-width: 46rem; }
+.pg-msg.mine { margin-left: auto; flex-direction: row-reverse; }
+.pg-bubble { background: var(--paper); border: 1.5px solid var(--line); border-radius: 8px; padding: .45rem .75rem .55rem; min-width: 0; box-shadow: var(--shadow); }
+.pg-msg.mine .pg-bubble { border-color: var(--act); }
+.pg-msg.bad .pg-bubble { border-color: var(--bad); background: var(--bad-tint); }
+.pg-msg.deleted .pg-bubble { box-shadow: none; border-style: dashed; }
+.pg-msg.editing .pg-bubble { flex: 1; min-width: min(30rem, 70vw); }
+.pg-meta { font-size: .85rem; display: flex; gap: .4rem; align-items: baseline; flex-wrap: wrap; }
+.pg-chip { font-size: .78rem; padding: .05rem .4rem; border-radius: 999px; border: 1px solid var(--line); color: var(--ink-soft); }
+.pg-chip.ok { border-color: var(--ok); color: var(--ok); }
+.pg-chip.bad { border-color: var(--bad); color: var(--bad); }
+.pg-text { margin: .2rem 0 0; font-family: var(--serif); font-size: 1.08rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+.pg-actions { display: flex; gap: .3rem; margin-top: .3rem; }
+.pg-actions button.small { padding: .2rem .5rem; font-size: .82rem; }
+.pg-footer { border-top: 1.5px solid var(--line); background: var(--paper); padding: .7rem 1rem calc(.7rem + env(safe-area-inset-bottom, 0px)); }
+.pg-footer:empty { display: none; }
+.pg-compose { display: flex; gap: .6rem; align-items: flex-end; }
+.pg-compose textarea, .pg-msg textarea { min-height: 2.8rem; }
+.pg-readonly { display: flex; gap: .6rem; align-items: center; flex-wrap: wrap; }
+.pg-join .row input { flex: 1 1 12rem; width: auto; }
+.pg-join p { margin-bottom: .5rem; }
+@media (max-width: 760px) {
+  .pg-body { grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
+  .pg-side { border-right: 0; border-bottom: 1.5px solid var(--line); padding: .7rem 1rem; }
+  .pg-side h3, .pg-members, .pg-share p { display: none; }
+  .pg-stats { grid-template-columns: repeat(3, auto); justify-content: start; font-size: .85rem; }
+  .pg-share, .pg-side details.more { display: inline-block; margin: .5rem 1rem 0 0; }
+  .pg-main { height: auto; min-height: 60vh; position: static; }
+  .pg-msg { max-width: 100%; }
+}
