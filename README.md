@@ -7,6 +7,7 @@
 SiegeSeal is a C++17 library, CLI and simulation, plus a classroom messaging web app that speaks the same protocol, built around a variant of the Byzantine Generals problem:
 
 > Three armies from three nations — **Aurelia**, **Borealis** and **Cyrene** — plan a joint siege of the city of **Vharos**. Every courier between them must ride past the city walls, so Vharos can read, rewrite, forge, replay, reroute, delay or kill any message. And the allies don't trust each other either: any of them might later deny an order, claim a message never arrived, or tell two allies two different stories.
+> TODO: Make a visual aid illlustrating the need for this software.
 
 Plain messages lose to this adversary immediately (one altered word, *DAWN → DUSK*, and the alliance destroys itself). SiegeSeal makes every one of those attacks either impossible or provably detectable, and leaves behind evidence that any third party can verify.
 
