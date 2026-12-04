@@ -96,3 +96,9 @@ Expect students to discover on their own:
 - A room's deadline is fixed when it is created, and each student's app locks it in on joining. If the stored deadline is changed later, the app warns and keeps the original.
 - Seals live in each student's browser. Clearing browser data or switching device means forging a new seal, which other students will see as a changed seal, a good discussion prompt.
 - Everything in a room is readable by anyone with its link. Tell students not to write anything personal.
+
+---
+
+# Before the class: recording with your TAs
+
+To record a walkthrough with up to four assistants before showing students, use the five-person playground (`playground-a/` or `playground-b/`, linked from the start page). It's one chat room: each of you joins with a unique username, only the sender can edit or delete a message, and anyone with the link can watch read-only. It holds 100 messages a day and empties at midnight India time. Setup, the differences between A and B, and what each can and can't guarantee are in [playground/README.md](playground/README.md).

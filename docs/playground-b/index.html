@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SiegeSeal Playground B</title>
+<meta name="description" content="One shared room for five writers with no accounts and no setup: signed messages on public Nostr relays, wiped every midnight. Anyone with the link reads along.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='44' fill='%233A5BA0'/%3E%3Ccircle cx='50' cy='50' r='31' fill='none' stroke='%23A9BDE6' stroke-width='5'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Alegreya:ital,wght@0,400;0,600;0,700;1,400&family=Alegreya+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/style.css">
+<meta name="theme-color" content="#DCE3E8" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#17202A" media="(prefers-color-scheme: dark)">
+<link rel="modulepreload" href="../js/playground.js">
+<link rel="modulepreload" href="../js/pg-nostr.js">
+<link rel="modulepreload" href="../js/vendor/noble-secp256k1.min.js">
+<link rel="modulepreload" href="../js/protocol.js">
+<script defer src="../js/vendor/nacl-fast.min.js"></script>
+<script type="module">
+import { ROOM, RELAYS } from "./config.js";
+import { mountPlayground } from "../js/playground.js";
+import { nostrBackend } from "../js/pg-nostr.js";
+
+const asked = new URLSearchParams(location.search).get("relays");
+const relays = asked ? asked.split(",").map((s) => s.trim()).filter((s) => /^wss?:\/\/\S+$/.test(s)) : RELAYS;
+mountPlayground(document.getElementById("app"), nostrBackend({ room: ROOM, relays: relays.length ? relays : RELAYS }));
+</script>
+</head>
+<body>
+<div id="app">
+  <p class="boot">Loading…</p>
+</div>
+<noscript><p class="boot">This playground needs JavaScript to sign and check messages.</p></noscript>
+</body>
+</html>

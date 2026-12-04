@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Five-person playground
+- One shared chat room for a teacher and up to four assistants, readable by anyone with the link, with no GitHub token. Five places with unique usernames, 100 messages a day, only the sender can edit or delete, and everything is wiped at midnight India time. Every message is signed in its author's browser and checked by every reader.
+- **Playground A** keeps the rules on a free Supabase project: setup SQL, an optional nightly job, and an integration test (`tests/playground/supabase.test.mjs`).
+- **Playground B** needs no setup: messages are signed Nostr events on public relays, and every reader applies the same rules (`tests/playground/nostr.test.mjs`).
+- Guide and comparison: `playground/README.md`.
+
 ### Chats last 24 hours
 - Siege rooms keep letters, receipts and held couriers for 24 hours (by age, not by count), and each student's browser keeps its copies for the same day.
 - New rooms accept letters for 24 hours, so students can reply after being away. A **10 minutes** option keeps the delay-attack lesson.

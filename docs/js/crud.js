@@ -196,7 +196,8 @@ function renderWelcome() {
         h("div", { class: "row", style: "margin-top:.8rem" }, h("button", { onclick: joinLink }, "Join")))),
     msg,
     h("p", { class: "small muted", style: "margin-top:2rem" },
-      "Looking for the messaging game with the three armies? ", h("a", { href: "siege.html" }, "Open the Siege of Vharos"), ".")));
+      "Looking for the messaging game with the three armies? ", h("a", { href: "siege.html" }, "Open the Siege of Vharos"), ". ",
+      "Recording a lecture with your TAs? Try the five-person playground: ", h("a", { href: "playground-a/" }, "A"), " or ", h("a", { href: "playground-b/" }, "B"), ".")));
 }
 
 // ---- join ------------------------------------------------------------------------------------
