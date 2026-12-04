@@ -19,17 +19,23 @@ import { LS } from "./storage.js";
 
 export const FILE = "siegeseal-room.json";
 
-// A room is a classroom demo, not an archive. Keep the newest entries so the
-// document (which every client downloads on every change) stays small.
-export const LIMITS = { road: 60, delivered: 400, receipts: 400, seals: 80, treaties: 20 };
+// Chats last 24 hours: letters, receipts and held couriers older than that are
+// dropped on the next write, and nothing younger is. The caps are only a safety
+// net so the document every client downloads can't grow without bound.
+export const RETENTION = 24 * 3600;
+export const LIMITS = { road: 300, delivered: 2000, receipts: 2000, seals: 80, treaties: 40 };
 
-export function newRoom(title) {
+// How long a sealed letter stays valid. A day lets students reply whenever
+// they're back; ten minutes lets one lesson show the city holding a courier.
+export const DEADLINES = { day: 24 * 3600, lesson: 600 };
+
+export function newRoom(title, { freshness = DEADLINES.day } = {}) {
   return {
     app: "siegeseal-classroom",
     v: 1,
     title: title || "The Siege of Vharos",
     created: Math.floor(Date.now() / 1000),
-    policy: { freshness: 600, skew: 120 },
+    policy: { freshness, skew: 120 },
     seals: [],
     checkpoint: false,
     road: [],
@@ -47,7 +53,7 @@ export function normalize(doc) {
     ...d,
     title: typeof d.title === "string" ? d.title.slice(0, 120) : "The Siege of Vharos",
     policy: {
-      freshness: Number.isFinite(d.policy?.freshness) ? d.policy.freshness : 600,
+      freshness: Number.isFinite(d.policy?.freshness) && d.policy.freshness > 0 ? d.policy.freshness : DEADLINES.day,
       skew: Number.isFinite(d.policy?.skew) ? d.policy.skew : 120,
     },
     seals: arr(d.seals),
@@ -59,8 +65,14 @@ export function normalize(doc) {
   };
 }
 
-// Drop the oldest entries beyond LIMITS. Applied on every write.
-export function compact(doc) {
+// When each kind of entry was made. Entries without a usable time are kept
+// (until the caps): the store is untrusted, so this is housekeeping, not security.
+const STAMP = { road: (x) => x.sentAt, delivered: (x) => x.sentAt, receipts: (x) => x.at };
+
+// Drop entries older than RETENTION, then the oldest beyond LIMITS. Applied on every write.
+export function compact(doc, now = Math.floor(Date.now() / 1000)) {
+  const cutoff = now - RETENTION;
+  for (const [k, at] of Object.entries(STAMP)) doc[k] = doc[k].filter((x) => !(Number.isFinite(at(x)) && at(x) < cutoff));
   for (const [k, max] of Object.entries(LIMITS)) if (doc[k].length > max) doc[k] = doc[k].slice(-max);
   return doc;
 }

@@ -154,6 +154,40 @@ test("fork scan only verifies shared positions", async () => {
   check((await P.findEquivocations(pool, t.keyOf)).length === 1, "hidden fork found");
 });
 
+test("24-hour deadline: a letter read hours later still counts", () => {
+  const t = trio();
+  const day = { freshness: 24 * 3600, skew: 120 };
+  const late = P.receive({ me: "B", env: letter(t, "A", "B"), keyOf: t.keyOf, now: T0 + 5 * 3600, policy: day, state: t.fresh() });
+  check(late.status === P.Status.ACCEPTED, "5 hours late, 24-hour room: " + late.status);
+  const tooLate = P.receive({ me: "B", env: letter(t, "A", "B"), keyOf: t.keyOf, now: T0 + 25 * 3600, policy: day, state: t.fresh() });
+  check(tooLate.status === P.Status.EXPIRED && /limit of 24 hours/.test(tooLate.detail), "25 hours late is expired: " + tooLate.detail);
+  const lesson = P.receive({ me: "B", env: letter(t, "A", "B"), keyOf: t.keyOf, now: T0 + 20 * 60, policy, state: t.fresh() });
+  check(lesson.status === P.Status.EXPIRED && /limit of 10 minutes/.test(lesson.detail), "10-minute room: " + lesson.detail);
+});
+
+test("nonces are forgotten once a replay would be expired anyway", () => {
+  const t = trio();
+  const state = t.fresh();
+  const env = letter(t, "A", "B");
+  check(P.receive({ me: "B", env, keyOf: t.keyOf, now: T0 + 1, policy, state }).status === P.Status.ACCEPTED, "accepted");
+  check(state.nonces[env.nonce] === T0, "nonce stored with the letter's time");
+  P.forgetOldNonces(state, policy, T0 + 60);
+  check(state.nonces[env.nonce] === T0, "kept while the letter is still valid");
+  const again = P.receive({ me: "B", env, keyOf: t.keyOf, now: T0 + 61, policy, state: { ...state, lastSeq: {} } });
+  check(again.status === P.Status.REPLAY, "copy within the window is a replay");
+  P.forgetOldNonces(state, policy, T0 + policy.freshness + policy.skew + 1);
+  check(!(env.nonce in state.nonces), "forgotten after the window");
+  const late = P.receive({ me: "B", env, keyOf: t.keyOf, now: T0 + policy.freshness + policy.skew + 2, policy, state: { ...state, lastSeq: {} } });
+  check(late.status === P.Status.EXPIRED, "a copy after that is still rejected, as expired");
+  const legacy = { lastSeq: {}, nonces: { abc: true } };
+  P.forgetOldNonces(legacy, policy, T0);
+  check(legacy.nonces.abc === T0, "old-style nonce gets a time instead of being dropped");
+});
+
+test("duration wording", () => {
+  check(P.duration(600) === "10 minutes" && P.duration(86400) === "24 hours" && P.duration(3600) === "1 hour" && P.duration(30) === "30 seconds", "durations");
+});
+
 test("digest cache returns the same digest", async () => {
   const t = trio();
   const e = letter(t, "A", "B");

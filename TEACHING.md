@@ -35,7 +35,7 @@ The site opens on **SiegeSeal Records**: a shared table for 3–5 students where
 ## Limits
 
 - Up to about 5 students per board. Every student uses the same token; unchanged polls are free, so this stays well inside GitHub's limits.
-- A board holds up to 600 operations, plenty for a lesson. Start a new board for each class.
+- Records last 24 hours after their last change, then expire on their own, so a board can be reused the next day. A board holds up to 1,000 operations at a time.
 - Two saves in the same second can collide; the app re-sends anything that went missing, so it may take a few seconds to appear everywhere.
 - The private key lives in the browser. Switching browsers or clearing site data means joining again under a new name.
 
@@ -53,7 +53,7 @@ A plan for one 50-minute high school class. Students need a laptop, Chromebook o
 
 1. Deploy the site to GitHub Pages (see the README).
 2. Make a **throwaway GitHub account** for the class. Under *Settings → Developer settings → Personal access tokens → Tokens (classic)*, create a token with **only the `gist` scope** and a short expiry.
-3. Open your site, choose **Start a classroom**, paste the token. Make one classroom per group of four (see limits below). Copy each link.
+3. Open your site, choose **Start a classroom**, paste the token. Under **Letters stay valid for**, pick **10 minutes** if you want step 4's "hold a courier" attack to work within the lesson; keep **24 hours** if students should be able to reply after class. Make one classroom per group of four (see limits below). Copy each link.
 4. Rehearse once with **Try it on this computer**: open four tabs and play every role yourself.
 
 The token ends up in every student's link. That's acceptable only because the account holds nothing but these rooms. Revoke the token after class.
@@ -70,7 +70,7 @@ Groups of four: **Aurelia**, **Borealis**, **Cyrene**, and one student who plays
 
 **3. Seal ceremony (5 min).** Turn **Check seals** back on. Look at the letters from step 2: the altered ones now show a cracked seal. Then do the ceremony: each army reads their fingerprint aloud, and the others tick *It matches* only if it does. Explain: *the fingerprint is a short summary of your public key. Your private key never leaves your device.*
 
-**4. Siege (15 min).** Vharos tries every tool: rewrite, forge a letter, deliver a copy twice, deliver a letter to the wrong ally, burn a courier and fake its receipt, hold a courier for more than ten minutes, post a fake seal. Armies keep a tally of which tricks they caught and how the app explained it. Swap who plays Vharos halfway.
+**4. Siege (15 min).** Vharos tries every tool: rewrite, forge a letter, deliver a copy twice, deliver a letter to the wrong ally, burn a courier and fake its receipt, hold a courier past the room's deadline (in a 10-minute room), post a fake seal. Armies keep a tally of which tricks they caught and how the app explained it. Swap who plays Vharos halfway.
 
 Expect students to discover on their own:
 - Rewritten and forged letters break the seal.
@@ -92,6 +92,7 @@ Expect students to discover on their own:
 
 - **GitHub limits each token to 500 writes an hour.** Each letter costs about two (the letter, then the receipt). That's roughly 250 letters an hour across all rooms sharing a token, plenty for a few groups but tight for a whole class at once. For more than about four groups, make a second throwaway account and token and give each half of the class different rooms. If the limit is hit, the app says so and when to try again.
 - Changes take a few seconds to appear (each device checks every 6 seconds).
-- A room keeps its newest 400 letters and receipts. That's plenty for a lesson; start a fresh room for each class.
+- Chats last 24 hours: letters and receipts older than that are removed from the room and from each student's browser. Within a day, students can come back and reply whenever they like (in a 24-hour room).
+- A room's deadline is fixed when it is created, and each student's app locks it in on joining. If the stored deadline is changed later, the app warns and keeps the original.
 - Seals live in each student's browser. Clearing browser data or switching device means forging a new seal, which other students will see as a changed seal, a good discussion prompt.
 - Everything in a room is readable by anyone with its link. Tell students not to write anything personal.

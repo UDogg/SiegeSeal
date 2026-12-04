@@ -21,7 +21,9 @@ import { toHex, fromHex, randomBytes, generateSeed, publicKeyFromSeed, signBytes
 export { generateSeed, publicKeyFromSeed, fingerprint };
 
 export const FILE = "siegeseal-records.json";
-export const LIMITS = { users: 40, ops: 600, name: 32, title: 80, body: 500 };
+export const LIMITS = { users: 40, ops: 1000, name: 32, title: 80, body: 500 };
+// A record lasts 24 hours after its last change, then its whole history is dropped.
+export const RETENTION = 24 * 3600;
 const TAG_OP = "SIEGESEAL/RECORD-OP/v1";
 const TAG_MEMBER = "SIEGESEAL/MEMBER/v1";
 const OPS = ["create", "update", "delete"];
@@ -50,9 +52,27 @@ export function normalize(doc) {
   };
 }
 
-// Never drop operations silently: losing a "create" would orphan its record.
-// The UI refuses new operations once the board is full instead.
-export const compact = (doc) => doc;
+// When each record was last touched (by any entry claiming to be about it).
+export function lastActivity(ops) {
+  const last = new Map();
+  for (const op of ops) {
+    if (typeof op.rec !== "string" || !Number.isSafeInteger(op.ts)) continue;
+    if (!(op.ts <= (last.get(op.rec) ?? -Infinity))) last.set(op.rec, op.ts);
+  }
+  return last;
+}
+
+// Records expire as a whole, 24 hours after their last change: dropping only
+// old operations would orphan the newer ones (an update without its create).
+// Entries that name no record or time are kept; the UI flags them anyway.
+// If the board still fills up, the UI refuses new operations.
+export function compact(doc, now = Math.floor(Date.now() / 1000)) {
+  const last = lastActivity(doc.ops);
+  const cutoff = now - RETENTION;
+  doc.ops = doc.ops.filter((op) => { const t = typeof op.rec === "string" ? last.get(op.rec) : undefined; return t === undefined || t >= cutoff; });
+  return doc;
+}
+export const expiresAt = (record) => record.lastTouched + RETENTION;
 
 export const SCHEMA = { file: FILE, prefix: "siegeseal:records:", newDoc: newBoard, normalize, compact, what: "a SiegeSeal records board" };
 
@@ -178,6 +198,9 @@ export async function rebuild(doc, { keys = {}, check = true } = {}) {
     const r = records.get(e.op.rec);
     if (r && !r.history.includes(e)) r.history.push(e);
   }
+  // Expiry follows the same rule as compact(): the newest entry naming the record.
+  const last = lastActivity(doc.ops);
+  for (const r of records.values()) r.lastTouched = last.get(r.rec) ?? r.updated;
   return { records, log };
 }
 

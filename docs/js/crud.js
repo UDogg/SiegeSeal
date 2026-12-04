@@ -9,6 +9,7 @@ import * as R from "./records.js";
 import { LocalStore, GistStore } from "./store.js";
 import { drawSeal } from "./seal.js";
 import { LS, SS } from "./storage.js";
+import { arrowKeys, tabLabel } from "./ui.js";
 
 // ---- tiny DOM helper ---------------------------------------------------------------
 function h(tag, props, ...kids) {
@@ -35,6 +36,17 @@ function ago(ts) {
   if (s < 86400) return `${Math.round(s / 3600)} h ago`;
   return new Date(ts * 1000).toLocaleDateString();
 }
+// Relative times are live: a ticker refreshes every [data-ts] in place.
+const when = (ts) => h("span", { "data-ts": ts }, ago(ts));
+function expiresIn(ts) {
+  const s = ts - now();
+  const text = s <= 0 ? "expiring now" : s < 3600 ? `expires in ${Math.max(1, Math.round(s / 60))} min` : `expires in ${Math.round(s / 3600)} h`;
+  return h("span", { "data-exp": ts }, text);
+}
+setInterval(() => {
+  for (const el of document.querySelectorAll("[data-ts]")) { const t = ago(Number(el.dataset.ts)); if (el.textContent !== t) el.textContent = t; }
+  for (const el of document.querySelectorAll("[data-exp]")) { const t = expiresIn(Number(el.dataset.exp)).textContent; if (el.textContent !== t) el.textContent = t; }
+}, 30000);
 const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
 const clock = (ts) => new Date(ts * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
 const seal = (name, pub, size = 30, state = "intact") => drawSeal({ pub, initial: (name || "?")[0].toUpperCase(), size, state, title: name });
@@ -160,6 +172,7 @@ function renderWelcome() {
     h("p", { class: "eyebrow" }, "SiegeSeal Records"),
     h("h1", {}, "Create, read, update, delete — and prove who did it"),
     h("p", { class: "lede" }, "A shared table for 3–5 people where every change is signed. Turn the signatures off and anyone with database access can rewrite history unnoticed. Turn them on and every tampered row stands out."),
+    h("p", { class: "muted" }, "Records are kept for 24 hours after their last change, then expire."),
     rooms.length ? h("div", { class: "your-rooms" }, h("h3", {}, "Your boards"),
       h("div", { class: "row" }, rooms.map((r) => h("button", { class: "quiet", onclick: () => { location.hash = "room=" + encodeURIComponent(r.room); } }, r.title)))) : null,
     h("div", { class: "choices" },
@@ -250,6 +263,9 @@ async function poll() {
   schedule();
 }
 
+// Clocks differ between devices, so an entry within a minute of expiring
+// may already be gone for someone else. It isn't reported as removed.
+const EXPIRY_GRACE = 60;
 async function recompute() {
   const pins = load(K.pins(), {});
   let pinned = false;
@@ -263,8 +279,13 @@ async function recompute() {
   const present = new Set(log.map((e) => e.op.sig));
   // Only genuinely signed operations count, whether or not the switch is on.
   for (const e of log) if (e.id && !seen[e.op.sig] && R.verifyOp(e.op, keys[e.op.author])) seen[e.op.sig] = e.op;
+  // Records expire 24 hours after their last change. An entry whose record
+  // expired is gone by design, so it is forgotten rather than reported.
+  const last = R.lastActivity([...Object.values(seen), ...S.doc.ops]);
+  const expired = (op) => (last.get(op.rec) ?? op.ts) + R.RETENTION < now() + EXPIRY_GRACE;
+  for (const [sig, op] of Object.entries(seen)) if (expired(op)) delete seen[sig];
   const keysSeen = Object.keys(seen);
-  if (keysSeen.length > 800) for (const k of keysSeen.slice(0, keysSeen.length - 800)) delete seen[k];
+  if (keysSeen.length > 1500) for (const k of keysSeen.slice(0, keysSeen.length - 1500)) delete seen[k];
   save(K.seen(), seen);
   const missing = Object.values(seen).filter((op) => !present.has(op.sig));
   S.view = { keys, conflicts, records, log, missing };
@@ -286,7 +307,7 @@ async function flushOutbox() {
 }
 
 async function submit(fields) {
-  if (S.doc.ops.length >= R.LIMITS.ops) throw new Error("This board is full. Start a new one.");
+  if (S.doc.ops.length >= R.LIMITS.ops) throw new Error("This board is full. Records expire 24 hours after their last change, or start a new board.");
   const op = R.signOp(S.me.seed, { author: S.me.name, ...fields });
   save(K.outbox(), [...load(K.outbox(), []), op]);
   S.busy = true; renderBar();
@@ -306,15 +327,15 @@ const TABS = [
   ["records", "Records"],
   ["history", "History"],
   ["members", "Members"],
-  ["verify", "Check a proof"],
-  ["admin", "Database admin"],
-  ["learn", "How it works"],
+  ["verify", "Check a proof", "Proof"],
+  ["admin", "Database admin", "Admin"],
+  ["learn", "How it works", "Learn"],
 ];
 function renderShell() {
   app().replaceChildren(h("div", { class: "shell" },
     h("header", { class: "bar", id: "bar" }),
     h("nav", { class: "tabs", id: "tabs", role: "tablist", "aria-label": "Sections" }),
-    h("main", { class: "view", id: "view" })));
+    h("main", { class: "view", id: "view", role: "tabpanel", tabindex: "-1" })));
   renderBar();
   renderTabs();
 }
@@ -335,10 +356,12 @@ function renderTabs() {
   const nav = document.getElementById("tabs");
   const v = S.view;
   const alerts = { history: v.log.filter((e) => e.status !== "ok").length + v.missing.length, members: v.conflicts.length };
-  nav.replaceChildren(...TABS.map(([id, label]) => h("button", {
+  arrowKeys(nav);
+  nav.replaceChildren(...TABS.map(([id, label, short]) => h("button", {
     role: "tab", "aria-selected": String(S.tab === id), class: id === "admin" ? "city" : null,
+    "aria-controls": "view", tabindex: S.tab === id ? "0" : "-1", "aria-label": label,
     onclick: () => { S.tab = id; S.editing = null; renderTabs(); render(true); },
-  }, label, S.check && alerts[id] ? h("span", { class: "count" }, alerts[id]) : null)));
+  }, tabLabel(h, label, short), S.check && alerts[id] ? h("span", { class: "count" }, alerts[id]) : null)));
 }
 
 // Tabs with forms re-render only when asked, so a poll never wipes what someone is typing.
@@ -353,7 +376,9 @@ function render(force = false) {
     return;
   }
   if (S.tab === "records" && !force && view.firstChild) return refreshRecords();
-  view.replaceChildren(...({ records: viewRecords, history: viewHistory, members: viewMembers, verify: viewVerify, admin: viewAdmin, learn: viewLearn }[S.tab])());
+  // Views return arrays that may hold nested arrays and placeholders (null/false).
+  const parts = ({ records: viewRecords, history: viewHistory, members: viewMembers, verify: viewVerify, admin: viewAdmin, learn: viewLearn }[S.tab])();
+  view.replaceChildren(...parts.flat(Infinity).filter((x) => x !== null && x !== undefined && x !== false));
   if (S.tab === "records") refreshRecords();
 }
 const staleNote = () => h("p", { id: "stale", class: "notice", hidden: true }, "The board changed. ", h("button", { class: "small quiet", onclick: () => { S.editing = null; render(true); } }, "Show latest"));
@@ -370,6 +395,9 @@ function viewRecords() {
       title.value = ""; body.value = ""; msg.textContent = "";
     } catch (e) { msg.className = "small notice bad"; msg.textContent = e.message; }
   }
+  const submitOnCtrlEnter = (e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); create(); } };
+  title.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); create(); } });
+  body.addEventListener("keydown", submitOnCtrlEnter);
   return [
     h("div", { class: "panel-intro" }, h("h2", {}, "Records"),
       h("p", {}, "Create a record, edit it, delete it. Each action is signed with your key before it's saved. Only a record's creator can change it, but anyone can try.")),
@@ -377,6 +405,7 @@ function viewRecords() {
     h("section", { class: "compose" }, h("h3", {}, "Create"),
       h("label", {}, "Title"), title, h("label", {}, "Details"), body,
       h("div", { class: "row" }, h("button", { onclick: create }, "Create record"),
+        h("span", { class: "small muted hint" }, "Ctrl+Enter"),
         h("label", { class: "switch small", style: "margin:0 0 0 auto" },
           h("input", { type: "checkbox", checked: S.showDeleted, onchange: (e) => { S.showDeleted = e.target.checked; refreshRecords(); } }), "Show deleted")),
       msg),
@@ -403,11 +432,12 @@ function recordCard(r) {
   if (S.editing === r.rec) return editCard(r);
   return h("article", { class: "record" + (r.deleted ? " deleted" : "") },
     h("div", { class: "meta" }, seal(r.owner, key || "", 26), h("b", {}, r.owner),
-      h("span", { class: "muted" }, r.deleted ? ` deleted this ${ago(r.updated)}` : r.updated !== r.created ? ` · edited ${ago(r.updated)}` : ` · ${ago(r.created)}`)),
+      h("span", { class: "muted" }, r.deleted ? " deleted this " : r.updated !== r.created ? " · edited " : " · ", when(r.updated))),
     h("h3", {}, r.title),
     r.body ? h("p", { class: "body" }, r.body) : null,
     h("div", { class: "row foot" }, verdict("ok"),
       h("span", { class: "small muted" }, plural(r.history.filter((e) => e.status === "ok").length, S.check ? "signed version" : "version")),
+      h("span", { class: "small muted", title: "Records are kept for 24 hours after their last change" }, expiresIn(R.expiresAt(r))),
       S.check && rejected.length ? h("span", { class: "state bad" }, `${rejected.length} rejected attempt${rejected.length === 1 ? "" : "s"}`) : null,
       r.deleted ? null : h("span", { class: "row", style: "margin-left:auto;gap:.4rem" },
         h("button", { class: "small quiet", onclick: () => { S.editing = r.rec; refreshRecords(); } }, r.owner === S.me.name ? "Edit" : "Try to edit"),
@@ -450,6 +480,8 @@ function toast(op, what) {
 }
 
 // ---- history (the signed log) -----------------------------------------------------------------
+// Which "What was signed" panels are open, so a sync doesn't snap them shut.
+const openDetails = new Set();
 const VERB = { create: "created", update: "updated", delete: "deleted" };
 function viewHistory() {
   const v = S.view;
@@ -478,7 +510,8 @@ function logEntry(e) {
     op.op !== "delete" && op.body ? h("p", { class: "small body" }, String(op.body)) : null,
     h("div", { class: "row" }, verdict(e.status),
       member && e.id && R.verifyOp(op, member.pub) ? h("button", { class: "small quiet", onclick: (ev) => copy(JSON.stringify(R.makeProof(op, member), null, 2), ev.currentTarget) }, "Copy proof") : null),
-    h("details", { class: "raw" }, h("summary", {}, "What was signed"),
+    h("details", { class: "raw", open: openDetails.has(op.sig), ontoggle: (ev) => { ev.currentTarget.open ? openDetails.add(op.sig) : openDetails.delete(op.sig); } },
+      h("summary", {}, "What was signed"),
       h("pre", {}, e.id ? R.signedText(op) : JSON.stringify(op, null, 2)),
       h("p", { class: "small muted" }, "Signature: ", h("span", { class: "hex" }, String(op.sig ?? "none"))),
       e.id ? h("p", { class: "small muted" }, "Operation id (SHA-256 of the signed text): ", h("span", { class: "hex" }, e.id)) : null));

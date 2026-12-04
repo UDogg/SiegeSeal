@@ -245,7 +245,26 @@ export const Status = {
 };
 export const isAccepted = (s) => s === Status.ACCEPTED || s === Status.GAP;
 
-// state: { lastSeq: {sender: n}, nonces: {hex: true} } — mutated on acceptance.
+// "10 minutes", "24 hours", "1 hour"
+export function duration(seconds) {
+  const s = Math.max(0, Math.round(seconds));
+  if (s < 90) return `${s} seconds`;
+  if (s < 3570) { const m = Math.round(s / 60); return `${m} minute${m === 1 ? "" : "s"}`; }
+  const hr = Math.round(s / 3600);
+  return `${hr} hour${hr === 1 ? "" : "s"}`;
+}
+
+// A nonce only needs remembering while its letter could still be accepted:
+// after that the signed timestamp alone rejects a replay as EXPIRED.
+// Nonces from older versions were stored as `true`; they get a time now.
+export function forgetOldNonces(state, policy, now) {
+  for (const [n, ts] of Object.entries(state.nonces)) {
+    if (typeof ts !== "number") state.nonces[n] = now;
+    else if (ts + policy.freshness + policy.skew < now) delete state.nonces[n];
+  }
+}
+
+// state: { lastSeq: {sender: n}, nonces: {hex: timestamp} } — mutated on acceptance.
 export function receive({ me, env, keyOf, now, policy, state }) {
   try {
     checkShape(env);
@@ -268,7 +287,7 @@ export function receive({ me, env, keyOf, now, policy, state }) {
   if (env.ts + policy.freshness < now)
     return {
       status: Status.EXPIRED,
-      detail: `Sealed ${Math.round((now - env.ts) / 60)} min ago, which is older than the ${Math.round(policy.freshness / 60)}-minute limit. Someone held the courier.`,
+      detail: `Sealed ${duration(now - env.ts)} ago, which is past this room's limit of ${duration(policy.freshness)}. Someone held the courier, or it waited too long to be read.`,
     };
   if (env.ts > now + policy.skew)
     return { status: Status.EXPIRED, detail: "The letter is dated in the future." };
@@ -288,7 +307,7 @@ export function receive({ me, env, keyOf, now, policy, state }) {
     detail = `Genuine, but letter ${missing} from ${env.from} never arrived. A courier was stopped.`;
   }
   state.lastSeq[env.from] = env.seq;
-  state.nonces[env.nonce] = true;
+  state.nonces[env.nonce] = env.ts; // kept until the letter is too old to replay anyway (see forgetOldNonces)
   return { status, detail };
 }
 
