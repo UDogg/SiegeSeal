@@ -291,6 +291,7 @@ function renderWelcome() {
     h("div", { class: "welcome" },
       h("div", { class: "hero-seals", "aria-hidden": "true" }, demoSeal("A", 3), demoSeal("B", 7), demoSeal("C", 13)),
       h("p", { class: "eyebrow" }, h("a", { href: "./" }, "SiegeSeal"), " · The Siege of Vharos"),
+      h("p", { class: "small" }, "Also here: ", h("a", { href: "./" }, "Records"), " · ", h("a", { href: "playground-a/" }, "Playground A"), " · ", h("a", { href: "playground-b/" }, "Playground B")),
       h("h1", {}, "Three armies, one city, and every letter rides past its walls"),
       h("p", { class: "lede" }, "Send sealed letters to your allies while the city of Vharos reads, rewrites and forges them. See which letters you can prove, and which ones you can't."),
       rooms.length ? h("section", { class: "your-rooms" },

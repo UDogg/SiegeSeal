@@ -142,6 +142,7 @@ export function supabaseBackend({ url, key, store = "siegeseal:playground-a:" + 
     info: {
       title: "Playground A",
       storage: "Saved on Supabase",
+      other: { label: "Playground B (no setup)", href: "../playground-b/" },
       rules: [
         "Up to five people can join, each with a unique username. Everyone else with the link reads along.",
         "100 messages a day for the whole room. Edits don't count; deleting doesn't give one back.",

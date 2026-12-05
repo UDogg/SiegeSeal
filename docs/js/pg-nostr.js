@@ -206,6 +206,7 @@ export function nostrBackend({ room, relays, maxMembers = 5, maxMessages = 100 }
     info: {
       title: "Playground B",
       storage: "Shared on public Nostr relays",
+      other: { label: "Playground A (server-checked)", href: "../playground-a/" },
       rules: [
         "No account and no server of our own: messages are signed Nostr events stored on free public relays.",
         "Only the author can edit or delete a message. That one is guaranteed by cryptography: an edit must be signed with the same key.",

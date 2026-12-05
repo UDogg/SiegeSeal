@@ -61,6 +61,7 @@ export function mountPlayground(root, backend) {
 
   root.replaceChildren(h("div", { class: "pg" },
     h("header", { class: "bar" },
+      h("a", { class: "pg-home", href: "../", title: "Back to SiegeSeal" }, "← SiegeSeal"),
       h("span", { class: "room" }, backend.info.title),
       h("span", { class: "sync muted" }, backend.info.storage), status, who),
     h("div", { class: "pg-body" },
@@ -70,6 +71,7 @@ export function mountPlayground(root, backend) {
         h("div", { class: "pg-share" },
           h("p", { class: "small muted" }, "Anyone with the link can read along. Only the five members can write."),
           h("button", { class: "quiet small", onclick: (e) => copyLink(e.currentTarget) }, "Copy room link")),
+        backend.info.other ? h("p", { class: "small pg-other" }, h("a", { href: backend.info.other.href }, `Try ${backend.info.other.label} →`)) : null,
         h("details", { class: "more small" }, h("summary", {}, "How this playground works"),
           h("ul", { class: "small" }, backend.info.rules.map((r) => h("li", {}, r))))),
       h("main", { class: "pg-main" }, notice, thread, footer))));
