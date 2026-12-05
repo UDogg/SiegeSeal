@@ -173,6 +173,7 @@ function renderWelcome() {
     h("h1", {}, "Create, read, update, delete — and prove who did it"),
     h("p", { class: "lede" }, "A shared table for 3–5 people where every change is signed. Turn the signatures off and anyone with database access can rewrite history unnoticed. Turn them on and every tampered row stands out."),
     h("p", { class: "muted" }, "Records are kept for 24 hours after their last change, then expire."),
+    h("p", { class: "small" }, "Recording with your TAs? ", h("a", { href: "playground-a/" }, "Playground A"), " · ", h("a", { href: "playground-b/" }, "Playground B"), " · ", h("a", { href: "#more" , onclick: (e) => { e.preventDefault(); document.getElementById("more")?.scrollIntoView({ behavior: "smooth" }); } }, "what's the difference?")),
     rooms.length ? h("div", { class: "your-rooms" }, h("h3", {}, "Your boards"),
       h("div", { class: "row" }, rooms.map((r) => h("button", { class: "quiet", onclick: () => { location.hash = "room=" + encodeURIComponent(r.room); } }, r.title)))) : null,
     h("div", { class: "choices" },
@@ -195,9 +196,24 @@ function renderWelcome() {
         h("label", {}, "Board link"), join,
         h("div", { class: "row", style: "margin-top:.8rem" }, h("button", { onclick: joinLink }, "Join")))),
     msg,
-    h("p", { class: "small muted", style: "margin-top:2rem" },
-      "Looking for the messaging game with the three armies? ", h("a", { href: "siege.html" }, "Open the Siege of Vharos"), ". ",
-      "Recording a lecture with your TAs? Try the five-person playground: ", h("a", { href: "playground-a/" }, "A"), " or ", h("a", { href: "playground-b/" }, "B"), ".")));
+    h("section", { class: "more-places", id: "more" },
+      h("h2", {}, "More to explore"),
+      h("div", { class: "choices" },
+        h("a", { class: "choice link-card", href: "playground-a/" },
+          h("span", { class: "eyebrow" }, "Playground A · five people"),
+          h("h3", {}, "Shared chat room, rules on a server"),
+          h("p", {}, "One room for a teacher and four assistants; anyone with the link watches. Signed messages, 100 a day, wiped at midnight. Uses a free Supabase project."),
+          h("span", { class: "go" }, "Open Playground A →")),
+        h("a", { class: "choice link-card", href: "playground-b/" },
+          h("span", { class: "eyebrow" }, "Playground B · five people"),
+          h("h3", {}, "Shared chat room, no setup"),
+          h("p", {}, "The same room with nothing to configure: signed messages travel over public Nostr relays, and every browser applies the rules."),
+          h("span", { class: "go" }, "Open Playground B →")),
+        h("a", { class: "choice link-card", href: "siege.html" },
+          h("span", { class: "eyebrow" }, "Going further"),
+          h("h3", {}, "The Siege of Vharos"),
+          h("p", {}, "Sealed letters between three armies while one student plays the city and attacks them: replay, receipts, equivocation."),
+          h("span", { class: "go" }, "Open the Siege →"))))));
 }
 
 // ---- join ------------------------------------------------------------------------------------
